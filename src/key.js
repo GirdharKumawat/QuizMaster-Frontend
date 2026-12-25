@@ -1,4 +1,8 @@
-const API_ENDPOINT = import.meta.env.VITE_API_BASE_URL;
-const WS_ENDPOINT = import.meta.env.VITE_WS_BASE_URL;
+const API_ENDPOINT =
+  import.meta.env.API_BASE_URL ||
+  (import.meta.env.PROD ? "https://api.quizzmaster.in/" : "");
+const WS_ENDPOINT =
+  import.meta.env.WS_BASE_URL ||
+  (import.meta.env.PROD ? "wss://api.quizzmaster.in/" : "");
 
-export { API_ENDPOINT,WS_ENDPOINT}
+export { API_ENDPOINT, WS_ENDPOINT };
