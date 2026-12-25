@@ -56,7 +56,7 @@ const Landing = () => {
 
           <div className="flex gap-3">
              <Button variant="secondary" onClick={() => navigate("/login")} className="hidden sm:flex">Login</Button>
-             <Button variant="primary" size="sm" onClick={() => navigate("/signup")}>Sign Up</Button>
+             <Button variant="primary" onClick={() => navigate("/signup")}>Sign Up</Button>
           </div>
         </div>
       </header>

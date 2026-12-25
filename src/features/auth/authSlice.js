@@ -2,6 +2,7 @@ import { createSlice } from "@reduxjs/toolkit";
 
 const initialState = {
   loading: false,
+  checkingAuth: false,
   isAuthenticated: false,
   id: null,
   username: "",
@@ -15,6 +16,10 @@ const authSlice = createSlice({
   reducers: {
     setLoading(state, action) {
       state.loading = action.payload;
+    },
+
+    setCheckingAuth(state, action) {
+      state.checkingAuth = action.payload;
     },
 
     setIsAuthenticated(state, action) {
@@ -31,5 +36,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { setLoading, setIsAuthenticated, setUser } = authSlice.actions;
+export const { setLoading, setCheckingAuth, setIsAuthenticated, setUser } = authSlice.actions;
 export default authSlice.reducer;

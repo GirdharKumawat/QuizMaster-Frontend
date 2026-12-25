@@ -493,7 +493,7 @@ const CreateQuizWindow = ({ onClose }) => {
                         type="button"
                         onClick={handleGenerateAi}
                         isLoading={aiLoading}
-                        className="w-full py-3 bg-[#FB923C] text-black border-[1.5px] border-gray-900 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)] hover:shadow-none hover:translate-x-[3px] hover:translate-y-[3px] transition-all font-bold text-sm uppercase"
+                        className="w-full py-3 bg-[#FB923C] text-black border-[1.5px] border-gray-900 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)] enabled:hover:shadow-none enabled:hover:translate-x-[3px] enabled:hover:translate-y-[3px] transition-all font-bold text-sm uppercase"
                       ><Sparkles size={18} />
                         Generate Questions
                       </Button>

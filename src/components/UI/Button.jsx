@@ -1,4 +1,5 @@
-import { Loader } from "./ui";
+import Loader from "./Loader";
+
 const Button = ({
   children,
   variant = "primary",
@@ -6,33 +7,37 @@ const Button = ({
   className = "",
   isLoading = false,
   disabled = false,
-
   ...props
 }) => {
-
-  const isDesabled = isLoading || disabled;
+  const isDisabled = isLoading || disabled;
   const shapeClass = styleType === "classic" ? "" : "rounded-xl";
 
   const getColors = () => {
-    if (variant === "secondary") return "bg-white text-black hover:bg-gray-50";
+    if (variant === "secondary") return "bg-white text-black enabled:hover:bg-gray-50";
 
     if (styleType === "classic") {
-      return "bg-[#FFD028] text-black hover:bg-[#FFE066]";
+      return "bg-[#FFD028] text-black enabled:hover:bg-[#FFE066]";
     }
-    return "bg-text-white hover:bg-[#7C3AED]";
+    return "bg-[#8B5CF6] text-white enabled:hover:bg-[#7C3AED]";
+  };
+
+  const getStateClasses = () => {
+    if (isLoading) return "cursor-wait opacity-90";
+    if (disabled) return "opacity-50 cursor-not-allowed";
+    return "neo-press cursor-pointer";
   };
 
   return (
     <button
       className={`
-        neo-border neo-shadow neo-press
+        neo-border neo-shadow
         px-5 py-2.5 font-semibold flex items-center justify-center gap-2
         ${shapeClass}
         ${getColors()}
+        ${getStateClasses()}
         ${className}
-        ${isDesabled ? "disabled opacity-50 cursor-not-allowed" : "cursor-pointer"}
       `}
-      disabled={isDesabled}
+      disabled={isDisabled}
       {...props}
     >
       {isLoading && <Loader size="sm" variant="spinner" />}

@@ -42,7 +42,7 @@ const SignupPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F4F6] selection:bg-[#FFD028] selection:text-black flex flex-col overflow-hidden">
+    <div className="min-h-screen bg-[#F3F4F6] selection:bg-[#FFD028] selection:text-black flex flex-col overflow-x-hidden">
 
       {/* Header */}
       <header className="px-6 py-3 z-20 border-b-2 border-gray-900 bg-white/95 backdrop-blur-sm sticky top-0">
@@ -141,7 +141,7 @@ const SignupPage = () => {
               <Button
                 isLoading={loading}
                 type="submit"
-                className="w-full mt-6 py-3 bg-[#FFD028] text-black border-[1.5px] border-gray-900 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.7)] hover:shadow-none hover:translate-x-[3px] hover:translate-y-[3px] transition-all font-bold text-sm uppercase"
+                className="w-full mt-6 py-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.7)] enabled:hover:shadow-none enabled:hover:translate-x-[3px] enabled:hover:translate-y-[3px] transition-all font-bold text-sm uppercase"
                 styleType="classic"
                 variant="primary"
                 disabled={disabled || loading}

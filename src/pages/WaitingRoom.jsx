@@ -155,7 +155,7 @@ function WaitingRoomPage() {
         title: "Copied",
         detail: "Room code copied to clipboard",
       });
-    } catch (err) {
+    } catch {
       toast.error({ title: "Failed", detail: "Could not copy code" });
     }
     document.body.removeChild(textarea);

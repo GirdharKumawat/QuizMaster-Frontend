@@ -16,6 +16,7 @@ const toastParams = {
 };
 
 // --- 2. EXPORTED TRIGGERS ---
+// eslint-disable-next-line react-refresh/only-export-components
 export const toast = {
   success: (msg) => trigger(msg, "success"),
   error: (msg) => trigger(msg, "error"),
@@ -90,7 +91,7 @@ export const Toaster = () => {
 };
 
 // --- 4. INDIVIDUAL TOAST ITEM ---
-const ToastItem = ({ id, type, message, isClosing, onClose, onRemove }) => {
+const ToastItem = ({ type, message, isClosing, onClose, onRemove }) => {
   const styles = {
     success: { bg: "bg-[#4ADE80]", icon: <Check strokeWidth={2.5} /> },
     error: { bg: "bg-[#FF6B6B]", icon: <X strokeWidth={2.5} /> },

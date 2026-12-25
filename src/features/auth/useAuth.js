@@ -1,5 +1,5 @@
 import { useDispatch, useSelector } from "react-redux";
-import { setLoading, setIsAuthenticated, setUser } from "./authSlice";
+import { setLoading, setCheckingAuth, setIsAuthenticated, setUser } from "./authSlice";
 import { authApi } from "../../api/authApi";  
 import { toast } from "../../components/UI/ui";
 /**
@@ -10,7 +10,7 @@ export function useAuth() {
   const dispatch = useDispatch();
 
   const checkAuth = async () => {
-    dispatch(setLoading(true));
+    dispatch(setCheckingAuth(true));
     try {
       const res = await authApi.checkAuth();
       const isAuth = res.data.authenticated;
@@ -21,7 +21,7 @@ export function useAuth() {
       console.log("Auth check failed", err);
       return false;
     } finally {
-      dispatch(setLoading(false));
+      dispatch(setCheckingAuth(false));
     }
   };
 
@@ -92,16 +92,15 @@ export function useAuth() {
 
   const fetchUser = async () => {
     try {
-    
-      dispatch(setLoading(true));
+      dispatch(setCheckingAuth(true));
       const res = await authApi.getProfile();
-      dispatch(setLoading(false));
-      dispatch(setUser( res.data)); 
+      dispatch(setUser(res.data));
       dispatch(setIsAuthenticated(true));
     } catch (error) {
-      dispatch(setLoading(false));
       dispatch(setIsAuthenticated(false));
       console.error("Fetch user failed", error);
+    } finally {
+      dispatch(setCheckingAuth(false));
     }
   };
 

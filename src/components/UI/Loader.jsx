@@ -7,13 +7,15 @@ const Loader = ({ variant = "spinner", size = "md", className = "" }) => {
 
   if (variant === "spinner") {
     return (
-      <div
+      <span
+        aria-hidden="true"
         className={`
-            rounded-full 
-            border-black border-t-transparent border-l-transparent 
+            inline-block shrink-0
+            rounded-full
+            border-black border-t-transparent border-l-transparent
             bg-transparent
-            animate-spin 
-            ${sizes[size]} 
+            animate-spin
+            ${sizes[size]}
             ${className}
         `}
       />

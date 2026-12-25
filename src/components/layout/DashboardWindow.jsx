@@ -24,7 +24,7 @@ const StatCard = ({ icon: Icon, label, value, color }) => (
   </div>
 );
 
-const DashboardWindow = ({ username, createdQuizzes, enrolledQuizzes, onClose }) => {
+const DashboardWindow = ({ createdQuizzes, enrolledQuizzes, onClose }) => {
 
   const navigate = useNavigate();
   const completedQuizzes = enrolledQuizzes?.filter(q => q.status === 'completed') || [];

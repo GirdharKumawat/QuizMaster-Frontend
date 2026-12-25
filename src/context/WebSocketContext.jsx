@@ -36,7 +36,10 @@ export const WebSocketProvider = ({ children }) => {
     }
 
    
-    const wsUrl = `${WS_ENDPOINT}ws/quiz/${sessionId}/`;
+    const normalizedWsUrl = WS_ENDPOINT
+      ? WS_ENDPOINT.endsWith("/") ? WS_ENDPOINT : `${WS_ENDPOINT}/`
+      : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/`;
+    const wsUrl = `${normalizedWsUrl}ws/quiz/${sessionId}/`;
 
     const ws = new WebSocket(wsUrl);
     socketRef.current = ws;
@@ -128,4 +131,5 @@ export const WebSocketProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useGlobalWebSocket = () => useContext(WebSocketContext);
