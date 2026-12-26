@@ -68,7 +68,7 @@ const Landing = () => {
         <div className="flex flex-col justify-center animate-in slide-in-from-left duration-500 pt-4 md:pt-0">
           
           <div className="inline-block w-fit bg-[#8B5CF6] text-white text-xs md:text-sm font-bold uppercase tracking-wider px-3 py-1 mb-4 border-[1.5px] border-gray-900 -rotate-2 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.6)]">
-            WelCome....
+            Welcome
           </div>
           
           <h1 className="text-5xl md:text-7xl font-black uppercase tracking-tighter mb-4 md:mb-6 leading-[0.9]">

@@ -41,7 +41,7 @@ export const useQuizSession = () => {
           join_code: res.data.join_code,
           description: res.data.description,
           duration: res.data.duration,
-          pointsPerCorrect: res.data.points_per_correct,
+          pointsPerCorrect: res.data.pointsPerCorrect ?? res.data.points_per_correct ?? 1,
           host_id: res.data.host_id,
           question_count: res.data.question_count,
         })
@@ -76,7 +76,7 @@ export const useQuizSession = () => {
 
       return res.data;
     } catch (err) {
-      const errorMsg = err.response?.data?.message || "Failed to get quiz.";
+      const errorMsg = err.response?.data?.error || err.response?.data?.message || "Failed to get quiz.";
       console.error(err);
       toast.error({ title: "Error", detail: errorMsg });
       return null;
@@ -114,10 +114,12 @@ export const useQuizSession = () => {
       const res = await quizApi.getQuestions(sessionId);
       dispatch(setQuestions(res.data.questions || []));
       dispatch(setCurrentQuestionIndex(res.data.current_question_index || 0));
+      return res.data;
     } catch (err) {
-      const errorMsg = err.response?.data?.message || "Failed to fetch quiz questions.";
+      const errorMsg = err.response?.data?.error || err.response?.data?.message || "Failed to fetch quiz questions.";
       console.error("Failed to fetch quiz paper:", err);
       toast.error({ title: "Error", detail: errorMsg });
+      return null;
     }
   };
   const submitAnswer = async (data) => {
@@ -129,7 +131,7 @@ export const useQuizSession = () => {
       );
       return res.data;
     } catch (err) {
-      const errorMsg = err.response?.data?.message || "Failed to submit answer.";
+      const errorMsg = err.response?.data?.error || err.response?.data?.message || "Failed to submit answer.";
       console.error("Failed to submit answer:", err);
       toast.error({ title: "Error", detail: errorMsg });
       return null;
@@ -142,7 +144,7 @@ export const useQuizSession = () => {
       await quizApi.completeQuiz(sessionId);
       dispatch(setPlayerStatus("completed"));
     } catch (err) {
-      const errorMsg = err.response?.data?.message || "Failed to complete quiz.";
+      const errorMsg = err.response?.data?.error || err.response?.data?.message || "Failed to complete quiz.";
       console.error("Failed to mark quiz as completed:", err);
       toast.error({ title: "Error", detail: errorMsg });
     }
@@ -151,8 +153,11 @@ export const useQuizSession = () => {
   const endQuizSession = async (sessionId) => {
     try {
       await quizApi.endQuiz(sessionId);
+      dispatch(setStatus("completed"));
     } catch (err) {
+      const errorMsg = err.response?.data?.error || err.response?.data?.message || "Failed to end quiz session.";
       console.error("Failed to end quiz session:", err);
+      toast.error({ title: "Error", detail: errorMsg });
     }
   };
 

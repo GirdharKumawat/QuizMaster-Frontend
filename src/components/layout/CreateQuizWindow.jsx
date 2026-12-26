@@ -48,8 +48,9 @@ const CreateQuizWindow = ({ onClose }) => {
   const [aiLoading, setAiLoading] = useState(false);
 
   const proceedToModeChoice = () => {
-    if (!roomData.title.trim()) return toast.error("Please enter a Quiz Title");
-    if (!roomData.topic.trim()) return toast.error("Please enter a Topic");
+    if (!roomData.title.trim()) return toast.error("Validation Error", "Please enter a Quiz Title");
+    if (!roomData.description.trim()) return toast.error("Validation Error", "Please enter a Description");
+    if (!roomData.topic.trim()) return toast.error("Validation Error", "Please enter a Topic");
     setStep("mode-choice");
   };
 
@@ -189,7 +190,7 @@ const CreateQuizWindow = ({ onClose }) => {
       topic: roomData.topic,
       difficulty: roomData.difficulty,
       max_participants: Number.parseInt(roomData.max_participants) || 5,
-      pointsPerCorrect: Number.parseInt(roomData.pointsPerCorrect) || 4,
+      pointsPerCorrect: Number.parseInt(roomData.pointsPerCorrect) || 1,
       duration: Number.parseInt(roomData.duration),
       start_time: roomData.startMode === "scheduled" ? roomData.scheduledStart : new Date().toISOString(),
       questions: questions.map((q) => ({
@@ -379,14 +380,14 @@ const CreateQuizWindow = ({ onClose }) => {
               <button
                 type="button"
                 onClick={startAi}
-                className="group border-[1.5px] border-gray-900 bg-[#FB923C] p-5 shadow-[3px_3px_0px_0px_#FB923C] hover:shadow-none hover:translate-x-[3px] hover:translate-y-[3px] transition-all text-left cursor-pointer"
+                className="group border-[1.5px] border-gray-900 bg-[#FB923C] p-5 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.8)] hover:shadow-none hover:translate-x-[3px] hover:translate-y-[3px] transition-all text-left cursor-pointer"
               >
                 <div className="w-10 h-10 bg-black border-[1.5px] border-gray-900 flex items-center justify-center mb-3">
                   <Sparkles size={20} className="text-white" />
                 </div>
-                <div className="font-bold text-base uppercase text-white">Generate with AI</div>
-                <p className="text-xs text-white mt-1">Auto-generate questions from your topic using AI</p>
-                <span className="inline-block mt-3 text-xs font-bold uppercase text-[#FB923C] group-hover:underline">Generate →</span>
+                <div className="font-bold text-base uppercase text-black">Generate with AI</div>
+                <p className="text-xs text-black/80 mt-1">Auto-generate questions from your topic using AI</p>
+                <span className="inline-block mt-3 text-xs font-bold uppercase text-black group-hover:underline">Generate →</span>
               </button>
             </div>
             <button
@@ -402,48 +403,32 @@ const CreateQuizWindow = ({ onClose }) => {
         {/* Step 3: Questions Section */}
         {step === "questions" && (
           <>
-            <div className="border-[1.5px] border-gray-900 bg-white p-4 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)]">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-lg uppercase flex items-center gap-2">
-                  <Gauge size={18} /> Quiz Settings
-                </h3>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={backToModeChoice}
-                    className="text-xs font-semibold uppercase border-[1.5px] border-gray-900 px-3 py-1 bg-white hover:bg-gray-100"
-                  >
-                    ← Change Mode
-                  </button>
-                  <button
-                    type="button"
-                    onClick={backToSettings}
-                    className="text-xs font-semibold uppercase border-[1.5px] border-gray-900 px-3 py-1 bg-white hover:bg-gray-100"
-                  >
-                    ← Edit Settings
-                  </button>
-                </div>
+            <div className="border-[1.5px] border-gray-900 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm min-w-0">
+                <span className="font-bold truncate max-w-[200px]">{roomData.title}</span>
+                <span className="text-gray-400">•</span>
+                <span className="font-medium text-gray-600">{roomData.topic}</span>
+                <span className="text-gray-400">•</span>
+                <span className="uppercase text-xs font-semibold text-gray-600">{roomData.difficulty}</span>
+                <span className="bg-[#FFD028] px-2 py-0.5 border border-gray-900 font-bold text-xs uppercase">
+                  {createMode === "manual" ? "Manual" : "AI"}
+                </span>
               </div>
-
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="font-semibold">Title:</span>
-                  <span>{roomData.title}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-semibold">Topic:</span>
-                  <span>{roomData.topic}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-semibold">Difficulty:</span>
-                  <span className="uppercase">{roomData.difficulty}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-semibold">Mode:</span>
-                  <span className="uppercase bg-[#FFD028] px-2 py-0.5 border-[1.5px] border-gray-900 font-bold text-xs">
-                    {createMode === "manual" ? "Manual" : "AI Generated"}
-                  </span>
-                </div>
+              <div className="flex gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={backToModeChoice}
+                  className="text-xs font-semibold uppercase border border-gray-900 px-2.5 py-1 bg-white hover:bg-gray-100 cursor-pointer"
+                >
+                  Change Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={backToSettings}
+                  className="text-xs font-semibold uppercase border border-gray-900 px-2.5 py-1 bg-white hover:bg-gray-100 cursor-pointer"
+                >
+                  Edit Settings
+                </button>
               </div>
             </div>
 

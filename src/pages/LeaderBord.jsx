@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Trophy, Home, Medal, Loader2, CheckCircle, StopCircle, Zap, XCircle, ChevronDown, ChevronUp, FileText } from "lucide-react";
-import { Button } from "../components/UI/ui";
+import { Button, toast } from "../components/UI/ui";
+import ConnectionBadge from "../components/UI/ConnectionBadge";
 import { useAuth } from "../features/auth/useAuth";
 import { useQuizSession } from "../features/quiz/useQuizSession";
 import { useQuizWebSocket } from "../hooks/useQuizWebSocket";
@@ -19,6 +20,7 @@ function LeaderBordPage() {
   // Review state
   const [reviewData, setReviewData] = useState([]);
   const [showReview, setShowReview] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState("all"); // "all" | "correct" | "wrong"
   const [reviewLoading, setReviewLoading] = useState(false);
   const [expandedExplanations, setExpandedExplanations] = useState({});
   
@@ -30,9 +32,13 @@ function LeaderBordPage() {
   const isLoading = isInitialState || storedSessionId !== session_id;
   const isCompleted = status === "completed";
 
-  // Fetch review data when quiz is completed
+  // Fetch review data when quiz is completed (cache once loaded)
   const fetchReview = async () => {
     if (isHost) return;
+    if (reviewData.length > 0) {
+      setShowReview((prev) => !prev);
+      return;
+    }
     setReviewLoading(true);
     try {
       const data = await getReview(session_id);
@@ -44,12 +50,21 @@ function LeaderBordPage() {
   };
 
   useEffect(() => {
-    // Fetch if initial state OR if session_id changed (navigated to different quiz)
-    if (isInitialState || storedSessionId !== session_id) {
-      console.log("Fetching quiz details for session:", session_id);
-      getQuizDetails(session_id, userId);
-    }
-  }, [session_id, isInitialState, storedSessionId]);
+    let isActive = true;
+    const loadDetails = async () => {
+      if (!userId) return;
+      if (isInitialState || storedSessionId !== session_id) {
+        const data = await getQuizDetails(session_id, userId);
+        if (!data && isActive) {
+          navigate("/404", { replace: true });
+        }
+      }
+    };
+    loadDetails();
+    return () => {
+      isActive = false;
+    };
+  }, [session_id, isInitialState, storedSessionId, userId, getQuizDetails, navigate]);
 
   // Prepare sorted leaderboard with rankings from quizSession participants
   const sortedLeaderboard = useMemo(() => {
@@ -67,6 +82,19 @@ function LeaderBordPage() {
     return sortedLeaderboard.find((p) => p.id === userId);
   }, [sortedLeaderboard, userId]);
 
+  const completedCount = useMemo(
+    () => sortedLeaderboard.filter((p) => p.status === "completed").length,
+    [sortedLeaderboard]
+  );
+
+  const filteredReview = useMemo(() => {
+    if (reviewFilter === "correct") return reviewData.filter((q) => q.is_correct);
+    if (reviewFilter === "wrong") return reviewData.filter((q) => !q.is_correct);
+    return reviewData;
+  }, [reviewData, reviewFilter]);
+
+  const topThree = sortedLeaderboard.slice(0, 3);
+
   // Handle Dashboard navigation
   const handleDashboardNavigation = () => {
     resetSession();
@@ -75,22 +103,28 @@ function LeaderBordPage() {
 
   const handleEndQuizSession = async () => {
     await endQuizSession(session_id);
-    handleDashboardNavigation();
+    toast.success({ title: "Quiz Ended", detail: "Showing final results." });
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F0F2F5] flex items-center justify-center">
-        <div className="border-[1.5px] border-gray-900 bg-white p-8 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.6)] animate-pulse">
-          <span className="font-bold text-xl uppercase">Loading Leaderboard...</span>
+      <div className="min-h-screen bg-dot-grid flex items-center justify-center p-4">
+        <div className="border-[1.5px] border-gray-900 bg-white px-8 py-6 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.85)] flex items-center gap-3">
+          <Loader2 size={22} className="animate-spin" />
+          <span className="font-black text-lg uppercase">Loading Leaderboard...</span>
         </div>
       </div>
     );
   }
 
+  const podiumOrder =
+    topThree.length === 3
+      ? [topThree[1], topThree[0], topThree[2]]
+      : topThree;
+
   return (
-    <div className="min-h-screen bg-[#F0F2F5] p-4 md:p-8">
-      <div className="max-w-6xl mx-auto space-y-8">
+    <div className="min-h-screen bg-dot-grid p-4 md:p-8">
+      <div className="max-w-6xl mx-auto space-y-6 animate-slide-fade-up">
         
         {/* Header */}
         <header className="border-[1.5px] border-gray-900 bg-[#FFD028] p-6 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.6)]">
@@ -100,9 +134,12 @@ function LeaderBordPage() {
                 <Trophy size={28} strokeWidth={2.5} />
               </div>
               <div>
-                <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight">
-                  Leaderboard
-                </h1>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight">
+                    Leaderboard
+                  </h1>
+                  <ConnectionBadge />
+                </div>
                 <p className="font-semibold text-sm mt-1">
                   {title || "Quiz Session"}
                 </p>
@@ -129,6 +166,62 @@ function LeaderBordPage() {
             </div>
           </div>
         </header>
+
+        {/* Live Completion Progress Bar (Host / Active) */}
+        {status === "active" && sortedLeaderboard.length > 0 && (
+          <div className="bg-white border-[1.5px] border-gray-900 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.85)] p-4">
+            <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider mb-2">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-green-600 animate-ping" />
+                Live Completion
+              </span>
+              <span>
+                {completedCount} / {sortedLeaderboard.length} Finished
+              </span>
+            </div>
+            <div className="h-3 bg-gray-100 border border-gray-900 overflow-hidden">
+              <div
+                className="h-full bg-[#4ADE80] transition-all duration-500"
+                style={{ width: `${(completedCount / sortedLeaderboard.length) * 100}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Top 3 Visual Podium */}
+        {topThree.length >= 2 && (
+          <section className="bg-white border-[1.5px] border-gray-900 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.85)] px-4 pt-6 pb-0">
+            <div className="flex items-end justify-center gap-3 sm:gap-6 max-w-2xl mx-auto">
+              {podiumOrder.map((p) => {
+                const isFirst = p.position === 1;
+                const isSecond = p.position === 2;
+                const heightClass = isFirst ? "h-28 sm:h-32" : isSecond ? "h-20 sm:h-24" : "h-16 sm:h-20";
+                const colorClass = isFirst ? "bg-[#FFD028]" : isSecond ? "bg-gray-200" : "bg-[#FDBA74]";
+                return (
+                  <div
+                    key={p.id || p.name}
+                    className="flex-1 flex flex-col items-center animate-pop-in"
+                  >
+                    <div
+                      className={`mb-2 w-11 h-11 sm:w-12 sm:h-12 ${colorClass} border-[1.5px] border-gray-900 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.85)] flex items-center justify-center font-black text-base`}
+                    >
+                      {isFirst ? <Trophy size={22} strokeWidth={2.5} /> : p.name.charAt(0).toUpperCase()}
+                    </div>
+                    <p className="font-black text-xs sm:text-sm uppercase truncate max-w-[120px] text-center">
+                      {p.name}
+                    </p>
+                    <p className="font-bold text-xs text-gray-600 mb-2">{p.score} pts</p>
+                    <div
+                      className={`w-full ${heightClass} ${colorClass} border-t-[1.5px] border-x-[1.5px] border-gray-900 flex items-center justify-center font-black text-2xl sm:text-3xl`}
+                    >
+                      #{p.position}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <div className="grid gap-6 md:grid-cols-3 items-start">
           
@@ -330,7 +423,7 @@ function LeaderBordPage() {
                     {reviewLoading ? (
                       <><Loader2 className="animate-spin" size={16} /> <span className="hidden xs:inline">Loading...</span><span className="xs:hidden">Load...</span></>
                     ) : (
-                      <><FileText size={16} /> <span className="hidden xs:inline">Review Answers</span><span className="xs:hidden">Review</span></>
+                      <><FileText size={16} /> <span>{showReview && reviewData.length > 0 ? "Hide Review" : "Review Answers"}</span></>
                     )}
                   </Button>
                 )}
@@ -359,8 +452,35 @@ function LeaderBordPage() {
               </div>
             </div>
             
-            <div className="p-3 sm:p-4 space-y-3 sm:space-y-4 max-h-[60vh] sm:max-h-[500px] overflow-y-auto">
-              {reviewData.map((item, idx) => (
+            {/* Filter Tabs */}
+            <div className="px-4 py-2.5 bg-gray-50 border-b-[1.5px] border-gray-900 flex flex-wrap gap-2">
+              {[
+                { id: "all", label: `All (${reviewData.length})` },
+                { id: "correct", label: `Correct (${reviewData.filter((q) => q.is_correct).length})` },
+                { id: "wrong", label: `Wrong (${reviewData.filter((q) => !q.is_correct).length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setReviewFilter(tab.id)}
+                  className={`px-3 py-1 text-xs font-bold uppercase border border-gray-900 cursor-pointer transition-all ${
+                    reviewFilter === tab.id
+                      ? "bg-black text-white"
+                      : "bg-white text-black hover:bg-gray-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-3 sm:p-4 space-y-3 sm:space-y-4 max-h-[60vh] sm:max-h-[500px] overflow-y-auto custom-scrollbar">
+              {filteredReview.length === 0 && (
+                <p className="text-center py-6 font-bold text-sm text-gray-500 uppercase">
+                  No questions match this filter.
+                </p>
+              )}
+              {filteredReview.map((item, idx) => (
                 <div 
                   key={idx} 
                   className={`border-[1.5px] border-gray-900 p-3 sm:p-4 ${item.is_correct ? 'bg-green-50' : 'bg-red-50'}`}

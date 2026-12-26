@@ -27,7 +27,7 @@ export const useQuiz = () => {
             dispatch(setEnrolledQuizzes(enrolled_quizzes || []));
             dispatch(setCanTry(false));   
         } catch (err) {
-            const errorMsg = err.response?.data?.message || "Failed to fetch quizzes.";
+            const errorMsg = err.response?.data?.error || err.response?.data?.message || "Failed to fetch quizzes.";
             dispatch(setError(errorMsg));
             toast.error({ title: "Error", detail: errorMsg });
         } finally {
@@ -50,7 +50,7 @@ export const useQuiz = () => {
             toast.success({ title: "Success", detail: "Quiz created successfully!" });
             return newQuiz;
         } catch (err) {
-            const errorMsg = err.response?.data?.message || "Failed to create quiz.";
+            const errorMsg = err.response?.data?.error || err.response?.data?.message || "Failed to create quiz.";
             dispatch(setError(errorMsg));
             toast.error({ title: "Error", detail: errorMsg });
             return null;
@@ -70,11 +70,11 @@ export const useQuiz = () => {
             toast.success({ title: "Success", detail: "Joined quiz successfully!" });
             return joinedQuiz;
         } catch (err) {
-            const errorMsg = err.response?.data?.message || "Failed to join quiz.";
+            const errorMsg = err.response?.data?.error || err.response?.data?.detail || err.response?.data?.message || "Failed to join quiz.";
             dispatch(setError(errorMsg));
             toast.error({ 
                 title: "Failed to Join", 
-                detail: err.response?.data?.detail || errorMsg 
+                detail: errorMsg 
             });
             return null;
         } finally {

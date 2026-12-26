@@ -45,7 +45,7 @@ export function useAuth() {
       console.error("Login failed", err);
       toast.error({ 
         title: "Login Failed", 
-        detail: err.response?.data?.message || "Please check your credentials" 
+        detail: err.response?.data?.error || err.response?.data?.message || "Please check your credentials" 
       });
     }
   };
@@ -67,7 +67,7 @@ export function useAuth() {
       dispatch(setIsAuthenticated(false));
       toast.error({ 
         title: "Sign Up Failed", 
-        detail: err.response?.data?.error || "Unable to create account" 
+        detail: err.response?.data?.error || err.response?.data?.message || "Unable to create account" 
       });
     } finally {
       dispatch(setLoading(false));

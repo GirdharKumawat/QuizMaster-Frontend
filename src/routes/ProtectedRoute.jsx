@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/useAuth";
 import { Loader } from "../components/UI/ui";
 
@@ -7,6 +7,7 @@ function ProtectedRoute({ children }) {
   const { checkAuth, authState } = useAuth();
   const { isAuthenticated } = authState;
   const navigate = useNavigate();
+  const location = useLocation();
   const [isChecking, setIsChecking] = useState(true);
   const [isValid, setIsValid] = useState(false);
   const hasChecked = useRef(false);
@@ -28,11 +29,13 @@ function ProtectedRoute({ children }) {
         if (authResult) {
           setIsValid(true);
         } else {
-          navigate("/login", { replace: true });
+          const redirectTo = location.pathname === "/" ? "/welcome" : "/login";
+          navigate(redirectTo, { replace: true });
         }
       } catch (err) {
         console.error("Error during auth check", err);
-        navigate("/login", { replace: true });
+        const redirectTo = location.pathname === "/" ? "/welcome" : "/login";
+        navigate(redirectTo, { replace: true });
       }
       setIsChecking(false);
     };

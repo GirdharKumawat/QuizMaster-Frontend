@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Clock, CheckCircle, Play, Zap, HelpCircle, AlertTriangle, ChevronRight } from "lucide-react";
 import { Button } from "../components/UI/ui";
+import ConnectionBadge from "../components/UI/ConnectionBadge";
 import { useQuizSession } from "../features/quiz/useQuizSession";
 import { useQuizWebSocket } from "../hooks/useQuizWebSocket";
 import { useAuth } from "../features/auth/useAuth";
@@ -49,7 +50,7 @@ function QuizPage() {
   // Sync timeLeft from session state when data loads/refreshes
   useEffect(() => {
     const participant = participants.find((p) => p.user_id === id);
-    if (participant?.timeLeft) {
+    if (participant?.timeLeft != null && participant.status === "active") {
       setTimeLeft(participant.timeLeft);
       setTimerStarted(true);
     } else if (duration > 0) {
@@ -59,6 +60,7 @@ function QuizPage() {
 
   const [selectedOption, setSelectedOption] = useState("");
   const [timerStarted, setTimerStarted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [demoIndex, setDemoIndex] = useState(0);
   const [demoSelected, setDemoSelected] = useState("");
@@ -111,29 +113,30 @@ function QuizPage() {
     };
   }, [isGuest, isInitialState, storedSessionId, session_id, id,  getQuizDetails, getQuestions]);
 
-  // Timer countdown
+  // Timer countdown (only once participant starts the quiz)
   useEffect(() => {
-    if (isGuest) return;
-    if (timeLeft <= 0) return;
+    if (isGuest || !timerStarted || timeLeft <= 0) return;
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => Math.max(prev - 1, 0));
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [timerStarted, timeLeft]);
+  }, [isGuest, timerStarted, timeLeft]);
 
-  // Handle time up or quiz ended
+  const handleQuizComplete = useCallback(async () => {
+    await markCompleted(session_id);
+    navigate(`/leaderboard/${session_id}`);
+  }, [markCompleted, navigate, session_id]);
+
+  // Handle time up only after timer has actually started
   useEffect(() => {
-    if (isGuest) return;
-    if (!totalQuestions) {
-      return;
-    }
+    if (isGuest || !timerStarted || !totalQuestions) return;
 
     if (timeLeft <= 0) {
       handleQuizComplete();
     }
-  }, [timeLeft, timerStarted]);
+  }, [isGuest, timerStarted, totalQuestions, timeLeft, handleQuizComplete]);
 
   // Navigate to leaderboard when quiz ends via WebSocket
   useEffect(() => {
@@ -164,9 +167,16 @@ function QuizPage() {
   }, [isGuest, demoStarted, demoTimeLeft, demoScore, navigate, demoSet.length]);
 
   const beginQuiz = async () => {
-    // full screen mode
-    if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen();
+    // Fullscreen is optional — ignore rejections on mobile/Safari
+    try {
+      if (document.documentElement.requestFullscreen) {
+        const res = document.documentElement.requestFullscreen();
+        if (res && typeof res.catch === "function") {
+          res.catch(() => {});
+        }
+      }
+    } catch {
+      // Ignore fullscreen errors
     }
     await startQuizForParticipant(session_id);
     setTimerStarted(true);
@@ -191,28 +201,47 @@ function QuizPage() {
     setDemoStarted(true);
   };
 
-  const handleQuizComplete = async () => {
-    await markCompleted(session_id);
-    navigate(`/leaderboard/${session_id}`);
-  };
+  const handleNext = useCallback(async () => {
+    if (!selectedOption || isSubmitting) return;
 
-  const handleNext = async () => {
-    if (!selectedOption) return;
+    setIsSubmitting(true);
+    try {
+      await submitAnswer({
+        session_id: session_id,
+        question_index: currentQuestionIndex,
+        answer: selectedOption,
+      });
 
-    await submitAnswer({
-      session_id: session_id,
-      question_index: currentQuestionIndex,
-      answer: selectedOption,
-    });
+      setSelectedOption("");
 
-    setSelectedOption("");
-
-    if (isLast) {
-      await handleQuizComplete();
-    } else {
-      dispatch(setCurrentQuestionIndex(currentQuestionIndex + 1));
+      if (isLast) {
+        await handleQuizComplete();
+      } else {
+        dispatch(setCurrentQuestionIndex(currentQuestionIndex + 1));
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-  };
+  }, [selectedOption, isSubmitting, submitAnswer, session_id, currentQuestionIndex, isLast, handleQuizComplete, dispatch]);
+
+  // Keyboard shortcuts: 1-4 or A-D to select option, Enter to advance
+  useEffect(() => {
+    if (isGuest || playerStatus === "lobby" || !currentQuestion) return;
+    const onKeyDown = (e) => {
+      const options = currentQuestion.options || [];
+      const key = e.key.toLowerCase();
+      const idx = ["1", "2", "3", "4"].indexOf(key);
+      const alphaIdx = ["a", "b", "c", "d"].indexOf(key);
+      const chosenIdx = idx !== -1 ? idx : alphaIdx;
+      if (chosenIdx !== -1 && options[chosenIdx]) {
+        setSelectedOption(options[chosenIdx]);
+      } else if (key === "enter" && selectedOption && !isSubmitting) {
+        handleNext();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isGuest, playerStatus, currentQuestion, selectedOption, isSubmitting, handleNext]);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -433,49 +462,46 @@ function QuizPage() {
   // Start Quiz screen
   if (currentQuestion && playerStatus === "lobby") {
     return (
-      <div className="min-h-screen bg-[#F0F2F5] flex items-center justify-center p-4">
-        <div className="max-w-lg w-full border-[1.5px] border-gray-900 bg-white p-8 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.6)] space-y-6">
-          {/* Icon */}
-          <div className="w-18 h-18 mx-auto bg-[#4ADE80] border-[1.5px] border-gray-900 flex items-center justify-center shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)]">
-            <Play size={36} strokeWidth={2.5} className="text-black ml-1" />
+      <div className="min-h-screen bg-dot-grid flex items-center justify-center p-4">
+        <div className="max-w-lg w-full border-[1.5px] border-gray-900 bg-white p-8 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.9)] space-y-6 animate-pop-in">
+          <div className="w-20 h-20 mx-auto bg-[#4ADE80] border-[1.5px] border-gray-900 flex items-center justify-center shadow-[4px_4px_0px_0px_rgba(0,0,0,0.85)] animate-float-slow">
+            <Play size={38} strokeWidth={2.5} className="text-black ml-1" />
           </div>
 
-          {/* Title */}
-          <div className="text-center space-y-2">
-            <h1 className="text-2xl md:text-3xl font-bold uppercase">
-              Ready to Start?
+          <div className="text-center space-y-1.5">
+            <h1 className="text-3xl font-black uppercase tracking-tight">
+              Ready to Battle?
             </h1>
-            <p className="font-medium text-gray-600">{title || "Quiz"}</p>
+            <p className="font-semibold text-gray-600">{title || "Quiz Session"}</p>
           </div>
 
-          {/* Stats */}
-          <div className="border-[1.5px] border-gray-900 bg-gray-50 p-4 space-y-3">
-            <div className="flex justify-between">
-              <span className="font-semibold uppercase text-sm">Total Questions</span>
-              <span className="font-bold bg-black text-white px-2">
-                {totalQuestions}
-              </span>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-[#EDE9FE] border-[1.5px] border-gray-900 p-4 text-center">
+              <p className="text-2xl font-black leading-none">{totalQuestions}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-700 mt-1">
+                Questions
+              </p>
             </div>
-            <div className="flex justify-between">
-              <span className="font-semibold uppercase text-sm">Time Limit</span>
-              <span className="font-bold bg-black text-white px-2">
-                {duration} MIN
-              </span>
+            <div className="bg-[#FEF3C7] border-[1.5px] border-gray-900 p-4 text-center">
+              <p className="text-2xl font-black leading-none">{duration}m</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-700 mt-1">
+                Time Limit
+              </p>
             </div>
           </div>
 
-          {/* Warning */}
-          <div className="border-[1.5px] border-gray-900 bg-[#FFD028] p-4 flex items-start gap-3">
-            <AlertTriangle size={18} strokeWidth={2.5} className="shrink-0 mt-0.5" />
-            <p className="text-sm font-medium">
-              Once you start, the timer will begin counting down. Make sure you're ready!
+          <div className="border-[1.5px] border-gray-900 bg-[#FFFBEB] p-3.5 flex items-start gap-2.5 text-sm">
+            <AlertTriangle size={18} strokeWidth={2.5} className="shrink-0 mt-0.5 text-[#D97706]" />
+            <p className="font-medium text-gray-800">
+              Timer starts immediately after clicking below. Tip: use keys{" "}
+              <kbd className="px-1.5 py-0.5 text-xs font-bold bg-white border border-gray-900">A–D</kbd> &{" "}
+              <kbd className="px-1.5 py-0.5 text-xs font-bold bg-white border border-gray-900">Enter</kbd>.
             </p>
           </div>
 
-          {/* Start Button */}
           <Button
             onClick={beginQuiz}
-            className="w-full py-3.5 bg-[#4ADE80] text-black border-[1.5px] border-gray-900 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)] hover:shadow-none hover:translate-x-[3px] hover:translate-y-[3px] transition-all rounded-none font-bold text-xl uppercase flex items-center justify-center gap-2"
+            className="w-full py-4 bg-[#4ADE80] enabled:hover:bg-[#34D399] text-black font-black text-xl uppercase"
           >
             <Zap size={22} strokeWidth={2.5} />
             Start Quiz
@@ -486,82 +512,101 @@ function QuizPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F0F2F5] p-4 md:p-6">
-      <div className="max-w-3xl mx-auto space-y-6">
-        
+    <div className="min-h-screen bg-dot-grid p-4 md:p-6">
+      <div className="max-w-3xl mx-auto space-y-5">
         {/* Top Bar (HUD) */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* Timer */}
             <div
-              className={`px-5 py-3 border-[1.5px] border-gray-900 flex items-center gap-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)] ${
+              className={`px-4 py-2.5 border-[1.5px] border-gray-900 flex items-center gap-2.5 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.85)] transition-colors ${
                 timeLeft <= 60
-                  ? "bg-red-500 text-white"
-                  : "bg-white"
+                  ? "bg-[#EF4444] text-white animate-pulse"
+                  : timeLeft <= 120
+                  ? "bg-[#FFD028] text-black"
+                  : "bg-white text-black"
               }`}
             >
               <Clock size={18} strokeWidth={2.5} />
-              <span className="font-mono text-xl font-bold">
+              <span className="font-mono text-xl font-black">
                 {formatTime(timeLeft)}
               </span>
             </div>
 
             {/* Question Counter */}
-            <div className="px-4 py-3 border-[1.5px] border-gray-900 bg-[#A78BFA] flex items-center gap-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)]">
-              <HelpCircle size={16} strokeWidth={2.5} />
-              <span className="font-bold">
-                {currentQuestionIndex + 1} / {totalQuestions}
+            <div className="px-4 py-2.5 border-[1.5px] border-gray-900 bg-white shadow-[3px_3px_0px_0px_rgba(0,0,0,0.85)] flex items-center gap-2">
+              <HelpCircle size={16} strokeWidth={2.5} className="text-[#8B5CF6]" />
+              <span className="font-black text-sm">
+                Q{currentQuestionIndex + 1} <span className="text-gray-400 font-bold">/ {totalQuestions}</span>
               </span>
             </div>
+
+            <ConnectionBadge />
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full md:w-1/3 h-4 bg-white border-[1.5px] border-gray-900 overflow-hidden">
-            <div
-              className="h-full bg-[#4ADE80] transition-all duration-500 ease-out"
-              style={{ width: `${progress}%` }}
-            />
+          <div className="w-full md:w-1/3">
+            <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-gray-600 mb-1">
+              <span>Progress</span>
+              <span>{Math.round(progress)}%</span>
+            </div>
+            <div className="h-3.5 bg-white border-[1.5px] border-gray-900 overflow-hidden shadow-[2px_2px_0px_0px_rgba(0,0,0,0.85)]">
+              <div
+                className="h-full bg-[#4ADE80] transition-all duration-500 ease-out"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
           </div>
         </div>
 
         {/* Question Card */}
-        <div className="border-[1.5px] border-gray-900 bg-white p-6 md:p-8 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.6)] flex flex-col min-h-[500px]">
+        <div
+          key={currentQuestionIndex}
+          className="animate-slide-fade-up border-[1.5px] border-gray-900 bg-white p-6 md:p-8 shadow-[5px_5px_0px_0px_rgba(0,0,0,0.9)] flex flex-col min-h-[480px]"
+        >
           {currentQuestion ? (
             <>
               {/* Question Text */}
-              <div className="space-y-4 min-h-[120px]">
-                <div className="inline-block bg-black text-white px-3 py-1 font-bold text-sm uppercase">
+              <div className="space-y-3 min-h-[110px]">
+                <div className="inline-flex items-center gap-1.5 bg-[#8B5CF6] text-white px-3 py-1 border border-gray-900 font-black text-xs uppercase tracking-wider">
                   Question {currentQuestionIndex + 1}
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold leading-snug line-clamp-3">
+                <h2 className="text-xl md:text-2xl font-black leading-snug tracking-tight">
                   {currentQuestion.question}
                 </h2>
               </div>
 
-              {/* Options */}
+              {/* Tactile Options */}
               <div className="grid gap-3 flex-1 content-start mt-6">
                 {(currentQuestion.options || []).map((opt, idx) => {
                   const isSelected = selectedOption === opt;
+                  const keyCapColors = [
+                    "bg-[#FFD028]",
+                    "bg-[#A78BFA] text-white",
+                    "bg-[#22D3EE]",
+                    "bg-[#FB923C]",
+                  ];
                   return (
                     <button
                       key={idx}
+                      type="button"
                       onClick={() => setSelectedOption(opt)}
-                      className={`w-full text-left p-4 border-[1.5px] border-gray-900 transition-all flex items-center gap-4 min-h-[64px] ${
+                      className={`group w-full text-left p-4 border-[1.5px] border-gray-900 transition-all duration-150 flex items-center gap-4 min-h-[64px] cursor-pointer ${
                         isSelected
-                          ? "bg-[#4ADE80] shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)] translate-x-[-2px] translate-y-[-2px]"
-                          : "bg-white hover:bg-gray-50"
+                          ? "bg-[#4ADE80] shadow-[4px_4px_0px_0px_rgba(0,0,0,0.9)] -translate-x-[2px] -translate-y-[2px]"
+                          : "bg-white hover:bg-gray-50 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,0.85)]"
                       }`}
                     >
                       <div
-                        className={`w-9 h-9 shrink-0 border-[1.5px] border-gray-900 flex items-center justify-center font-bold text-lg ${
+                        className={`w-10 h-10 shrink-0 border-[1.5px] border-gray-900 flex items-center justify-center font-black text-base transition-transform group-hover:scale-105 ${
                           isSelected
                             ? "bg-black text-white"
-                            : "bg-gray-100"
+                            : keyCapColors[idx % keyCapColors.length]
                         }`}
                       >
                         {isSelected ? <CheckCircle size={18} strokeWidth={2.5} /> : String.fromCharCode(65 + idx)}
                       </div>
-                      <span className="font-medium text-lg line-clamp-2 break-words">
+                      <span className="font-semibold text-base md:text-lg break-words flex-1">
                         {opt}
                       </span>
                     </button>
@@ -570,12 +615,16 @@ function QuizPage() {
               </div>
 
               {/* Next Button */}
-              <div className="pt-6 mt-auto border-t-[1.5px] border-gray-900 flex justify-end">
+              <div className="pt-6 mt-auto border-t-[1.5px] border-gray-900 flex items-center justify-between gap-4">
+                <span className="hidden sm:inline text-xs font-medium text-gray-500">
+                  Tip: press A–D (or 1–4) to pick, Enter for next
+                </span>
                 <Button
                   onClick={handleNext}
-                  disabled={!selectedOption}
+                  disabled={!selectedOption || isSubmitting}
+                  isLoading={isSubmitting}
                   className={`px-8 py-3 border-[1.5px] border-gray-900 font-bold text-lg uppercase flex items-center gap-2 transition-all rounded-none ${
-                    !selectedOption
+                    !selectedOption || isSubmitting
                       ? "bg-gray-200 text-gray-500 cursor-not-allowed"
                       : "bg-[#FB923C] text-black shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)] hover:shadow-none hover:translate-x-[3px] hover:translate-y-[3px]"
                   }`}

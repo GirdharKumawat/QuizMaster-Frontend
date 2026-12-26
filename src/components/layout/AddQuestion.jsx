@@ -53,11 +53,13 @@ const AddQuestion = ({ currentQuestion, setCurrentQuestion, updateOption, addQue
             className="w-full px-4 py-3 border-[1.5px] border-gray-900 rounded-none bg-white focus:outline-none focus:shadow-[3px_3px_0px_0px_#4ADE80] transition-all font-medium"
           >
             <option value="">Select correct answer...</option>
-            {currentQuestion.options.filter((opt) => opt.trim()).map((option, index) => (
-              <option key={index} value={option}>
-                {String.fromCharCode(65 + index)}: {option}
-              </option>
-            ))}
+            {currentQuestion.options.map((option, index) =>
+              option.trim() ? (
+                <option key={index} value={option}>
+                  {String.fromCharCode(65 + index)}: {option}
+                </option>
+              ) : null
+            )}
           </select>
         </div>
 

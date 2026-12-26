@@ -20,10 +20,10 @@ function NotFound() {
             Go Home
           </Button>
           <Button
-            onClick={() => navigate("/")}
+            onClick={() => navigate("/welcome")}
             className="px-5 py-2.5 bg-white text-black border-[1.5px] border-gray-900 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.5)] hover:shadow-none hover:translate-x-[3px] hover:translate-y-[3px] transition-all rounded-none font-bold uppercase"
           >
-            Dashboard
+            Landing Page
           </Button>
         </div>
       </div>

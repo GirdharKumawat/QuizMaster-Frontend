@@ -5,7 +5,7 @@ import Window from "../UI/Window";
 const CompletedQuizCard = ({ quiz, type, onNavigate }) => (
   <button 
     key={quiz.quiz_id || quiz._id} 
-    onClick={() => onNavigate?.(`/waiting/${quiz.session_id}`)}
+    onClick={() => onNavigate?.(`/leaderboard/${quiz.session_id}`)}
     className="w-full text-left bg-white border-[1.5px] border-gray-900 p-4 flex justify-between items-center shadow-[2px_2px_0px_0px_rgba(0,0,0,0.5)] hover:shadow-none hover:translate-x-[1.5px] hover:translate-y-[1.5px] transition-all cursor-pointer group"
   >
     <div className="flex items-center gap-3 min-w-0">

@@ -19,7 +19,7 @@ const HostedQuizzesWindow = ({ createdQuizzes, onNavigate, onCreateClick, onClos
           return (
             <button 
               key={q.quiz_id} 
-              onClick={() => onNavigate(`/waiting/${q.session_id}`)} 
+              onClick={() => onNavigate(isCompleted ? `/leaderboard/${q.session_id}` : `/waiting/${q.session_id}`)} 
               className={`relative text-left border-[1.5px] border-gray-900 p-4 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.5)] active:shadow-none active:translate-x-[1.5px] active:translate-y-[1.5px] hover:shadow-none hover:translate-x-[1.5px] hover:translate-y-[1.5px] transition-all cursor-pointer group ${
                 isCompleted 
                   ? "bg-gray-100 opacity-75" 

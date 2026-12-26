@@ -18,10 +18,10 @@ const toastParams = {
 // --- 2. EXPORTED TRIGGERS ---
 // eslint-disable-next-line react-refresh/only-export-components
 export const toast = {
-  success: (msg) => trigger(msg, "success"),
-  error: (msg) => trigger(msg, "error"),
-  loading: (msg) => trigger(msg, "loading"),
-  info: (msg) => trigger(msg, "info"),
+  success: (msg, detail) => trigger(normalizeMessage(msg, detail), "success"),
+  error: (msg, detail) => trigger(normalizeMessage(msg, detail), "error"),
+  loading: (msg, detail) => trigger(normalizeMessage(msg, detail), "loading"),
+  info: (msg, detail) => trigger(normalizeMessage(msg, detail), "info"),
   dismiss: (id) => trigger(null, "dismiss", id),
   promise: async (promise, messages) => {
     const id = toast.loading(messages.loading);
@@ -36,6 +36,13 @@ export const toast = {
       throw error;
     }
   },
+};
+
+const normalizeMessage = (msg, detail) => {
+  if (typeof msg === "string" && detail) {
+    return { title: msg, detail };
+  }
+  return msg;
 };
 
 const trigger = (message, type, id = null) => {
